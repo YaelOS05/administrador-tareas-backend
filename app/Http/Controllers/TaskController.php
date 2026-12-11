@@ -3,25 +3,24 @@
 namespace App\Http\Controllers;
 
 use App\DTOs\TaskData;
-use App\Http\Requests\StoreTaskRequest;
+use App\Http\Requests\CreateTaskRequest;
 use App\Http\Requests\UpdateTaskRequest;
 use App\Http\Resources\TaskResource;
-use App\Services\TaskService;
+use App\Services\TaskServiceI;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 
 class TaskController extends Controller
 {
-    public function __construct(private readonly TaskService $tasks) {}
+    public function __construct(private readonly TaskServiceI $tasks) {}
 
-    public function index(Request $request): AnonymousResourceCollection
+    public function getAll(Request $request)
     {
         return TaskResource::collection($this->tasks->all($this->userId($request)));
     }
 
-    public function store(StoreTaskRequest $request): JsonResponse
+    public function create(CreateTaskRequest $request): JsonResponse
     {
         $task = $this->tasks->create(
             TaskData::fromValidated($request->validated(), $this->userId($request)),
@@ -30,7 +29,7 @@ class TaskController extends Controller
         return (new TaskResource($task))->response()->setStatusCode(Response::HTTP_CREATED);
     }
 
-    public function show(int $task, Request $request): TaskResource
+    public function find(int $task, Request $request): TaskResource
     {
         return new TaskResource($this->tasks->findForUser($task, $this->userId($request)));
     }
@@ -46,7 +45,7 @@ class TaskController extends Controller
         return new TaskResource($updatedTask);
     }
 
-    public function destroy(int $task, Request $request): Response
+    public function delete(int $task, Request $request): Response
     {
         $this->tasks->deleteForUser($task, $this->userId($request));
 

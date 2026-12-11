@@ -33,6 +33,8 @@ class UpdateTaskRequest extends FormRequest
         return [
             'title.required' => 'El título no puede estar vacío.',
             'title.regex' => 'El título no puede contener solo espacios en blanco.',
+            'priority.required' => 'La prioridad es obligatoria.',
+            'status.required' => 'El estado es obligatorio.',
         ];
     }
 }
