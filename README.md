@@ -41,6 +41,20 @@ php artisan boost:install
 
 Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
 
+## Tasks API
+
+The task API is available under `/api/tasks`:
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/tasks` | List tasks |
+| POST | `/api/tasks` | Create a task |
+| GET | `/api/tasks/{task}` | Show a task |
+| PUT/PATCH | `/api/tasks/{task}` | Update a task |
+| DELETE | `/api/tasks/{task}` | Soft-delete a task |
+
+All task routes require Sanctum authentication and only return or modify tasks owned by the authenticated user. Creation requires `title`, `priority`, and `status`; the server assigns `user_id`. The title must contain at least one non-whitespace character. `description` and `due_date` are optional; updates accept any subset of the editable fields. Successful responses use the `data` envelope and validation errors return HTTP 422.
+
 ## Contributing
 
 Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
