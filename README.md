@@ -1,72 +1,112 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Administrador de tareas
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplicación para organizar tareas con autenticación, filtros, ordenamiento y seguimiento de vencimientos. El proyecto está dividido en dos repositorios:
 
-## About Laravel
+- `administrador-tareas-backend`: API REST construida con Laravel 13 y PHP.
+- `administrador-tareas-frontend`: interfaz de usuario construida con Vue 3, TypeScript y Vite.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Requisitos
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- PHP 8.3 o superior y Composer 2.
+- Extensiones de PHP necesarias para Laravel, incluyendo OpenSSL, Mbstring y PDO SQLite.
+- Node.js 22.18 o superior (o 24.12 o superior) y npm para ejecutar el frontend.
+- Git para obtener ambos repositorios.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Instalación local en Windows
 
-## Learning Laravel
+Coloca los repositorios backend y frontend dentro de la misma carpeta contenedora. Ejecuta los pasos del backend y del frontend en terminales separadas.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+### 1. Preparar e iniciar el backend
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Desde la carpeta contenedora:
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```powershell
+Set-Location .\administrador-tareas-backend
+composer install
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+php artisan key:generate
+if (-not (Test-Path .\database\database.sqlite)) {
+    New-Item -ItemType File -Path .\database\database.sqlite | Out-Null
+}
+php artisan migrate --seed
+php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+La configuración inicial usa SQLite en `database/database.sqlite`; no requiere instalar ni iniciar un servidor de base de datos. Revisa `.env` si necesitas cambiar el puerto, URL o conexión. No compartas ni subas ese archivo: contiene configuración local y la clave de la aplicación.
 
-## Tasks API
+El seeder crea el usuario local `test@example.com` con contraseña `password` para pruebas manuales. Estas credenciales son únicamente de desarrollo; registra una cuenta propia o cámbialas antes de usar cualquier entorno compartido. El proyecto no genera tareas de ejemplo automáticamente.
 
-The task API is available under `/api/tasks`:
+### 2. Preparar e iniciar el frontend
 
-| Method | Endpoint | Description |
+Abre otra terminal en la misma carpeta contenedora:
+
+```powershell
+Set-Location .\administrador-tareas-frontend
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+npm ci
+npm run dev
+```
+
+Abre la dirección mostrada por Vite, normalmente `http://127.0.0.1:5174`. El archivo `administrador-tareas-frontend/.env.example` apunta el cliente a `http://127.0.0.1:8000/api`; cambia `VITE_API_URL` en `.env` si el backend se ejecuta en otra dirección. Reinicia Vite después de modificar variables de entorno.
+
+### 3. Comandos útiles
+
+En la carpeta del backend:
+
+```powershell
+php artisan test
+```
+
+En la carpeta del frontend:
+
+```powershell
+npm run build
+```
+
+El build del frontend también ejecuta la comprobación de tipos de TypeScript.
+
+## Arquitectura y decisiones técnicas
+
+La solución utiliza una API REST para separar la lógica y los datos de la presentación. El frontend Vue puede cambiar de forma independiente y consume los endpoints HTTP del backend.
+
+En el backend, las rutas pasan por controladores y Form Requests; los datos validados se usan en servicios y repositorios para operar con modelos Eloquent. Los API Resources mantienen una forma consistente para las respuestas. Esta división hace que las reglas de validación, acceso a datos y serialización sean más fáciles de localizar y probar.
+
+Sanctum emite tokens Bearer para autenticar las peticiones del frontend. Las operaciones sobre tareas se limitan al usuario autenticado, y las tareas eliminadas usan soft delete para no borrar inmediatamente el registro de la base de datos.
+
+SQLite se usa como opción local sencilla, sin servicio adicional. El frontend usa Vue 3 y TypeScript para componentes reactivos con tipos estáticos; Vite provee el servidor de desarrollo y el proceso de build. Los filtros y el ordenamiento viajan como parámetros de consulta al backend, que valida los valores antes de construir la consulta.
+
+## API principal
+
+Todas las rutas están bajo `/api`. Las rutas de tareas requieren autenticación Bearer.
+
+| Método | Endpoint | Descripción |
 | --- | --- | --- |
-| GET | `/api/tasks` | List tasks |
-| POST | `/api/tasks` | Create a task |
-| GET | `/api/tasks/{task}` | Show a task |
-| PUT/PATCH | `/api/tasks/{task}` | Update a task |
-| DELETE | `/api/tasks/{task}` | Soft-delete a task |
+| POST | `/auth/register` | Crear cuenta e iniciar sesión |
+| POST | `/auth/login` | Iniciar sesión |
+| GET | `/auth/me` | Consultar la cuenta autenticada |
+| POST | `/auth/logout` | Cerrar sesión |
+| GET | `/tasks` | Listar y filtrar tareas |
+| POST | `/tasks` | Crear una tarea |
+| GET | `/tasks/{task}` | Consultar una tarea propia |
+| PUT/PATCH | `/tasks/{task}` | Actualizar una tarea propia |
+| DELETE | `/tasks/{task}` | Eliminar lógicamente una tarea propia |
 
-All task routes require Sanctum authentication and only return or modify tasks owned by the authenticated user. Creation requires `title`, `priority`, and `status`; the server assigns `user_id`. The title must contain at least one non-whitespace character. `description` and `due_date` are optional; updates accept any subset of the editable fields. Successful responses use the `data` envelope and validation errors return HTTP 422.
+`GET /tasks` acepta los parámetros opcionales `status` (`todas`, `pendientes`, `completadas`), `priority` (`todas`, `Baja`, `Media`, `Alta`), `search`, `sort_by` (`default`, `created_at`, `due_date`, `priority`) y `sort_direction` (`asc`, `desc`). Ejemplo:
 
-## Contributing
+```text
+/api/tasks?status=pendientes&priority=Alta&search=reporte&sort_by=due_date&sort_direction=asc
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+La respuesta incluye `data` con las tareas y `meta` con los contadores de estado y el resumen del tablero. Los filtros se aplican dentro del ámbito del usuario autenticado. La búsqueda cubre título y descripción; una tarea vencida tiene fecha límite anterior al día actual y estado `Pendiente`.
 
-## Code of Conduct
+La creación requiere `title`, `priority` y `status`; `description` y `due_date` son opcionales. El backend asigna el usuario propietario. Las respuestas de validación usan HTTP 422.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Mejoras futuras
 
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- Añadir paginación para cuentas con muchas tareas.
+- Definir entornos automatizados de integración continua y despliegue.
+- De darle un enfoque operativo a esta aplicación de tareas se le puede agregar un apartado de gestores o administradores que asignen tareas a distintos usuarios y ellos puedan ver como se va enfocando.
+- Agregar validacion de correo electrónico.
+- Permitir editar perfil.
+- Manejar un catalogo de estatus de actividades para manejar distintas actividades
+- En un ambito corporativo se pueden clasficiar las tareas por enfoques o proyectos e irlas filtrando tambien mediante ese enfoque.
