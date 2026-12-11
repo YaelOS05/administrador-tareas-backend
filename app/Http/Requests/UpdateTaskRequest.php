@@ -21,7 +21,7 @@ class UpdateTaskRequest extends FormRequest
             'description' => ['sometimes', 'nullable', 'string', 'max:255'],
             'priority' => ['sometimes', 'required', 'string', 'max:255'],
             'due_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
-            'status' => ['sometimes', 'required', 'string', 'max:255'],
+            'status' => ['sometimes', 'required', 'string', 'max:255', 'in:Pendiente,Completada'],
         ];
     }
 
@@ -35,6 +35,7 @@ class UpdateTaskRequest extends FormRequest
             'title.regex' => 'El título no puede contener solo espacios en blanco.',
             'priority.required' => 'La prioridad es obligatoria.',
             'status.required' => 'El estado es obligatorio.',
+            'status.in' => 'El estado debe ser Pendiente o Completada.',
         ];
     }
 }
