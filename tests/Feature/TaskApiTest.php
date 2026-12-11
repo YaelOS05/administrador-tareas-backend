@@ -20,7 +20,7 @@ class TaskApiTest extends TestCase
         $response = $this->postJson('/api/tasks', [
             'title' => " \t ",
             'priority' => 'normal',
-            'status' => 'pending',
+            'status' => 'Pendiente',
         ]);
 
         $response->assertUnprocessable()
@@ -55,7 +55,7 @@ class TaskApiTest extends TestCase
             'description' => 'Prepare the release',
             'priority' => 'high',
             'due_date' => '2026-12-20',
-            'status' => 'pending',
+            'status' => 'Pendiente',
         ]);
 
         $created->assertCreated()
@@ -90,7 +90,7 @@ class TaskApiTest extends TestCase
             'user_id' => $user->id,
             'title' => 'Original title',
             'priority' => 'normal',
-            'status' => 'pending',
+            'status' => 'Pendiente',
         ]);
 
         $this->patchJson("/api/tasks/{$task->id}", ['title' => '   '])
@@ -106,7 +106,7 @@ class TaskApiTest extends TestCase
             'user_id' => $user->id,
             'title' => 'Original title',
             'priority' => 'normal',
-            'status' => 'pending',
+            'status' => 'Pendiente',
         ]);
 
         $response = $this->patchJson("/api/tasks/{$task->id}", [
@@ -125,7 +125,78 @@ class TaskApiTest extends TestCase
             'id' => $task->id,
             'title' => 'Original title',
             'priority' => 'normal',
-            'status' => 'pending',
+            'status' => 'Pendiente',
+        ]);
+    }
+
+    public function test_task_status_is_restricted_to_pending_and_completed(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/tasks', [
+            'title' => 'Task',
+            'priority' => 'normal',
+            'status' => 'cancelada',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('status')
+            ->assertJsonPath('errors.status.0', 'El estado debe ser Pendiente o Completada.');
+
+        $task = Task::query()->create([
+            'user_id' => $user->id,
+            'title' => 'Original title',
+            'priority' => 'normal',
+            'status' => 'Pendiente',
+        ]);
+
+        $this->patchJson("/api/tasks/{$task->id}", [
+            'status' => 'cancelada',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('status')
+            ->assertJsonPath('errors.status.0', 'El estado debe ser Pendiente o Completada.');
+
+        $this->assertDatabaseHas('tasks', [
+            'id' => $task->id,
+            'status' => 'Pendiente',
+        ]);
+    }
+
+    public function test_task_can_be_completed_and_restored_without_losing_its_data(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $created = $this->postJson('/api/tasks', [
+            'title' => 'Original title',
+            'description' => 'Keep this description',
+            'priority' => 'Alta',
+            'due_date' => '2026-12-20',
+            'status' => 'Pendiente',
+        ]);
+
+        $created->assertCreated()
+            ->assertJsonPath('data.due_date', '2026-12-20');
+        $taskId = $created->json('data.id');
+
+        $this->patchJson("/api/tasks/{$taskId}", ['status' => 'Completada'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'Completada')
+            ->assertJsonPath('data.title', 'Original title')
+            ->assertJsonPath('data.description', 'Keep this description')
+            ->assertJsonPath('data.priority', 'Alta')
+            ->assertJsonPath('data.due_date', '2026-12-20');
+
+        $this->patchJson("/api/tasks/{$taskId}", ['status' => 'Pendiente'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'Pendiente')
+            ->assertJsonPath('data.title', 'Original title')
+            ->assertJsonPath('data.description', 'Keep this description');
+
+        $this->assertDatabaseHas('tasks', [
+            'id' => $taskId,
+            'title' => 'Original title',
+            'description' => 'Keep this description',
+            'priority' => 'Alta',
+            'status' => 'Pendiente',
         ]);
     }
 
@@ -137,7 +208,7 @@ class TaskApiTest extends TestCase
             'user_id' => $otherUser->id,
             'title' => 'Private task',
             'priority' => 'normal',
-            'status' => 'pending',
+            'status' => 'Pendiente',
         ]);
 
         $this->getJson('/api/tasks')->assertUnauthorized();

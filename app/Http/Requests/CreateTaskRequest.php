@@ -21,7 +21,7 @@ class CreateTaskRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:255'],
             'priority' => ['required', 'string', 'max:255'],
             'due_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
-            'status' => ['required', 'string', 'max:255'],
+            'status' => ['required', 'string', 'max:255', 'in:Pendiente,Completada'],
         ];
     }
 
@@ -35,6 +35,7 @@ class CreateTaskRequest extends FormRequest
             'title.regex' => 'El título no puede contener solo espacios en blanco.',
             'priority.required' => 'La prioridad es obligatoria.',
             'status.required' => 'El estado es obligatorio.',
+            'status.in' => 'El estado debe ser Pendiente o Completada.',
             'due_date.after_or_equal' => 'La fecha de entrega no puede ser anterior a hoy.',
         ];
     }
