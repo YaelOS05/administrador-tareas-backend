@@ -4,8 +4,8 @@ namespace App\Services\Impl;
 
 use App\DTOs\TaskData;
 use App\Models\Task;
-use App\Services\TaskServiceI;
 use App\Repositories\TaskRepository;
+use App\Services\TaskServiceI;
 use Illuminate\Database\Eloquent\Collection;
 
 class TaskServiceImpl implements TaskServiceI
@@ -13,11 +13,29 @@ class TaskServiceImpl implements TaskServiceI
     public function __construct(private readonly TaskRepository $tasksRepository) {}
 
     /**
+     * @param  array{status?: string, priority?: string, search?: string|null}  $filters
      * @return Collection<int, Task>
      */
-    public function all(int $userId): Collection
+    public function all(int $userId, array $filters): Collection
     {
-        return $this->tasksRepository->allForUser($userId);
+        return $this->tasksRepository->allForUser($userId, $filters);
+    }
+
+    /**
+     * @param  array{priority?: string, search?: string|null}  $filters
+     * @return array{todas: int, pendientes: int, completadas: int}
+     */
+    public function statusCountsForUser(int $userId, array $filters): array
+    {
+        return $this->tasksRepository->statusCountsForUser($userId, $filters);
+    }
+
+    /**
+     * @return array{total_count: int, pending_count: int, high_priority_pending_count: int, completed_count: int}
+     */
+    public function summaryForUser(int $userId): array
+    {
+        return $this->tasksRepository->summaryForUser($userId);
     }
 
     public function create(TaskData $data): Task
