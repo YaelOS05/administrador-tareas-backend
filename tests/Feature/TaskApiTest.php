@@ -219,9 +219,113 @@ class TaskApiTest extends TestCase
         $user = User::factory()->create();
         Sanctum::actingAs($user);
 
-        $this->getJson('/api/tasks?status=archived&priority=Urgente&search='.str_repeat('x', 256))
+        $this->getJson(
+            '/api/tasks?status=archived&priority=Urgente&search='.str_repeat('x', 256)
+            .'&sort_by=owner&sort_direction=sideways',
+        )
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['status', 'priority', 'search']);
+            ->assertJsonValidationErrors(['status', 'priority', 'search', 'sort_by', 'sort_direction']);
+    }
+
+    public function test_task_list_can_be_ordered_by_creation_due_date_and_priority_in_both_directions(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $high = Task::query()->create([
+            'user_id' => $user->id,
+            'title' => 'High priority',
+            'priority' => 'Alta',
+            'due_date' => '2026-12-18',
+            'status' => 'Pendiente',
+            'created_at' => '2026-12-01 10:00:00',
+        ]);
+        $medium = Task::query()->create([
+            'user_id' => $user->id,
+            'title' => 'Medium priority',
+            'priority' => 'Media',
+            'status' => 'Pendiente',
+            'created_at' => '2026-12-02 10:00:00',
+        ]);
+        $low = Task::query()->create([
+            'user_id' => $user->id,
+            'title' => 'Low priority',
+            'priority' => 'Baja',
+            'due_date' => '2026-12-12',
+            'status' => 'Pendiente',
+            'created_at' => '2026-12-03 10:00:00',
+        ]);
+
+        $this->getJson('/api/tasks?sort_by=default')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $high->id)
+            ->assertJsonPath('data.2.id', $low->id);
+
+        $this->getJson('/api/tasks?sort_by=created_at&sort_direction=asc')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $high->id)
+            ->assertJsonPath('data.2.id', $low->id);
+
+        $this->getJson('/api/tasks?sort_by=created_at&sort_direction=desc')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $low->id)
+            ->assertJsonPath('data.2.id', $high->id);
+
+        $this->getJson('/api/tasks?sort_by=due_date&sort_direction=asc')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $low->id)
+            ->assertJsonPath('data.2.id', $medium->id);
+
+        $this->getJson('/api/tasks?sort_by=due_date&sort_direction=desc')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $high->id)
+            ->assertJsonPath('data.2.id', $medium->id);
+
+        $this->getJson('/api/tasks?sort_by=priority&sort_direction=asc')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $low->id)
+            ->assertJsonPath('data.2.id', $high->id);
+
+        $this->getJson('/api/tasks?sort_by=priority&sort_direction=desc')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $high->id)
+            ->assertJsonPath('data.2.id', $low->id);
+    }
+
+    public function test_task_summary_counts_only_pending_tasks_with_past_due_dates_as_overdue(): void
+    {
+        $this->travelTo('2026-12-11 12:00:00');
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        foreach ([
+            ['title' => 'Overdue', 'status' => 'Pendiente', 'due_date' => '2026-12-10'],
+            ['title' => 'Due today', 'status' => 'Pendiente', 'due_date' => '2026-12-11'],
+            ['title' => 'Future', 'status' => 'Pendiente', 'due_date' => '2026-12-12'],
+            ['title' => 'Completed overdue', 'status' => 'Completada', 'due_date' => '2026-12-10'],
+        ] as $taskData) {
+            Task::query()->create([
+                'user_id' => $user->id,
+                'priority' => 'Media',
+                ...$taskData,
+            ]);
+        }
+
+        Task::query()->create([
+            'user_id' => $otherUser->id,
+            'title' => 'Other user overdue',
+            'priority' => 'Alta',
+            'status' => 'Pendiente',
+            'due_date' => '2026-12-10',
+        ]);
+
+        $this->getJson('/api/tasks')
+            ->assertOk()
+            ->assertJsonPath('meta.summary.total_count', 4)
+            ->assertJsonPath('meta.summary.pending_count', 3)
+            ->assertJsonPath('meta.summary.overdue_count', 1)
+            ->assertJsonPath('meta.summary.completed_count', 1);
     }
 
     public function test_task_list_search_ignores_case_and_spanish_diacritics(): void

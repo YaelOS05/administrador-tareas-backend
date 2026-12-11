@@ -59,18 +59,20 @@ class TaskRepository
     ];
 
     /**
-     * @param  array{status?: string, priority?: string, search?: string|null}  $filters
+     * @param  array{status?: string, priority?: string, search?: string|null, sort_by?: string, sort_direction?: string}  $filters
      * @return Collection<int, Task>
      */
     public function allForUser(int $userId, array $filters): Collection
     {
-        return $this->filteredQueryForUser($userId, $filters, true)
-            ->latest()
-            ->get();
+        $query = $this->filteredQueryForUser($userId, $filters, true);
+
+        $this->applyOrdering($query, $filters);
+
+        return $query->get();
     }
 
     /**
-     * @param  array{priority?: string, search?: string|null}  $filters
+     * @param  array{status?: string, priority?: string, search?: string|null, sort_by?: string, sort_direction?: string}  $filters
      * @return array{todas: int, pendientes: int, completadas: int}
      */
     public function statusCountsForUser(int $userId, array $filters): array
@@ -93,7 +95,7 @@ class TaskRepository
     }
 
     /**
-     * @return array{total_count: int, pending_count: int, high_priority_pending_count: int, completed_count: int}
+     * @return array{total_count: int, pending_count: int, overdue_count: int, completed_count: int}
      */
     public function summaryForUser(int $userId): array
     {
@@ -107,7 +109,7 @@ class TaskRepository
         $summary = [
             'total_count' => 0,
             'pending_count' => 0,
-            'high_priority_pending_count' => 0,
+            'overdue_count' => 0,
             'completed_count' => 0,
         ];
 
@@ -117,16 +119,19 @@ class TaskRepository
 
             if ($group->status === 'Pendiente') {
                 $summary['pending_count'] += $count;
-
-                if ($group->priority === 'Alta') {
-                    $summary['high_priority_pending_count'] += $count;
-                }
             }
 
             if ($group->status === 'Completada') {
                 $summary['completed_count'] += $count;
             }
         }
+
+        $summary['overdue_count'] = Task::query()
+            ->where('user_id', $userId)
+            ->where('status', 'Pendiente')
+            ->whereNotNull('due_date')
+            ->whereDate('due_date', '<', today()->toDateString())
+            ->count();
 
         return $summary;
     }
@@ -156,7 +161,7 @@ class TaskRepository
     }
 
     /**
-     * @param  array{status?: string, priority?: string, search?: string|null}  $filters
+     * @param  array{status?: string, priority?: string, search?: string|null, sort_by?: string, sort_direction?: string}  $filters
      * @return Builder<Task>
      */
     private function filteredQueryForUser(int $userId, array $filters, bool $includeStatus = false): Builder
@@ -195,5 +200,47 @@ class TaskRepository
         }
 
         return "LOWER({$expression})";
+    }
+
+    /**
+     * @param  Builder<Task>  $query
+     * @param  array{sort_by?: string, sort_direction?: string}  $filters
+     */
+    private function applyOrdering(Builder $query, array $filters): void
+    {
+        $sortBy = $filters['sort_by'] ?? 'default';
+        $direction = $filters['sort_direction'] ?? 'asc';
+
+        if ($sortBy === 'created_at') {
+            $query->orderBy('created_at', $direction)
+                ->orderBy('id', $direction);
+
+            return;
+        }
+
+        if ($sortBy === 'due_date') {
+            $query->orderByRaw('CASE WHEN due_date IS NULL THEN 1 ELSE 0 END')
+                ->orderBy('due_date', $direction)
+                ->orderBy('id', $direction);
+
+            return;
+        }
+
+        if ($sortBy === 'priority') {
+            $priorityOrder = $direction === 'asc'
+                ? "CASE priority WHEN 'Baja' THEN 1 WHEN 'Media' THEN 2 WHEN 'Alta' THEN 3 ELSE 4 END ASC"
+                : "CASE priority WHEN 'Alta' THEN 1 WHEN 'Media' THEN 2 WHEN 'Baja' THEN 3 ELSE 4 END ASC";
+
+            $query->orderByRaw($priorityOrder)
+                ->orderBy('id', $direction);
+
+            return;
+        }
+
+        $query->orderByRaw("CASE status WHEN 'Pendiente' THEN 0 ELSE 1 END")
+            ->orderByRaw("CASE priority WHEN 'Alta' THEN 1 WHEN 'Media' THEN 2 WHEN 'Baja' THEN 3 ELSE 4 END")
+            ->orderByRaw('CASE WHEN due_date IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('due_date')
+            ->orderByDesc('id');
     }
 }

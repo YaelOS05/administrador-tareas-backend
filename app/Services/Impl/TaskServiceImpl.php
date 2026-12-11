@@ -13,7 +13,7 @@ class TaskServiceImpl implements TaskServiceI
     public function __construct(private readonly TaskRepository $tasksRepository) {}
 
     /**
-     * @param  array{status?: string, priority?: string, search?: string|null}  $filters
+     * @param  array{status?: string, priority?: string, search?: string|null, sort_by?: string, sort_direction?: string}  $filters
      * @return Collection<int, Task>
      */
     public function all(int $userId, array $filters): Collection
@@ -22,7 +22,7 @@ class TaskServiceImpl implements TaskServiceI
     }
 
     /**
-     * @param  array{priority?: string, search?: string|null}  $filters
+     * @param  array{status?: string, priority?: string, search?: string|null, sort_by?: string, sort_direction?: string}  $filters
      * @return array{todas: int, pendientes: int, completadas: int}
      */
     public function statusCountsForUser(int $userId, array $filters): array
@@ -31,7 +31,7 @@ class TaskServiceImpl implements TaskServiceI
     }
 
     /**
-     * @return array{total_count: int, pending_count: int, high_priority_pending_count: int, completed_count: int}
+     * @return array{total_count: int, pending_count: int, overdue_count: int, completed_count: int}
      */
     public function summaryForUser(int $userId): array
     {

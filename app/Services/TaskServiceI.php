@@ -9,19 +9,19 @@ use Illuminate\Database\Eloquent\Collection;
 interface TaskServiceI
 {
     /**
-     * @param  array{status?: string, priority?: string, search?: string|null}  $filters
+     * @param  array{status?: string, priority?: string, search?: string|null, sort_by?: string, sort_direction?: string}  $filters
      * @return Collection<int, Task>
      */
     public function all(int $userId, array $filters): Collection;
 
     /**
-     * @param  array{priority?: string, search?: string|null}  $filters
+     * @param  array{status?: string, priority?: string, search?: string|null, sort_by?: string, sort_direction?: string}  $filters
      * @return array{todas: int, pendientes: int, completadas: int}
      */
     public function statusCountsForUser(int $userId, array $filters): array;
 
     /**
-     * @return array{total_count: int, pending_count: int, high_priority_pending_count: int, completed_count: int}
+     * @return array{total_count: int, pending_count: int, overdue_count: int, completed_count: int}
      */
     public function summaryForUser(int $userId): array;
 
