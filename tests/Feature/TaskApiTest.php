@@ -161,6 +161,91 @@ class TaskApiTest extends TestCase
         ]);
     }
 
+    public function test_task_list_combines_filters_searches_title_and_description_and_returns_counts(): void
+    {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $pendingTitleMatch = Task::query()->create([
+            'user_id' => $user->id,
+            'title' => 'Prepare release',
+            'priority' => 'Alta',
+            'status' => 'Pendiente',
+        ]);
+        Task::query()->create([
+            'user_id' => $user->id,
+            'title' => 'Review documentation',
+            'description' => 'Prepare the release checklist',
+            'priority' => 'Alta',
+            'status' => 'Completada',
+        ]);
+        Task::query()->create([
+            'user_id' => $user->id,
+            'title' => 'Prepare release later',
+            'priority' => 'Media',
+            'status' => 'Pendiente',
+        ]);
+        Task::query()->create([
+            'user_id' => $user->id,
+            'title' => 'Write documentation',
+            'priority' => 'Alta',
+            'status' => 'Pendiente',
+        ]);
+        Task::query()->create([
+            'user_id' => $otherUser->id,
+            'title' => 'Prepare release',
+            'priority' => 'Alta',
+            'status' => 'Pendiente',
+        ]);
+
+        $this->getJson('/api/tasks?status=pendientes&priority=Alta&search=release')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $pendingTitleMatch->id)
+            ->assertJsonPath('meta.status_counts.todas', 2)
+            ->assertJsonPath('meta.status_counts.pendientes', 1)
+            ->assertJsonPath('meta.status_counts.completadas', 1)
+            ->assertJsonPath('meta.summary.total_count', 4);
+
+        $this->getJson('/api/tasks?status=completadas&priority=Alta&search=release')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'Review documentation');
+    }
+
+    public function test_task_list_rejects_invalid_filter_parameters(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/tasks?status=archived&priority=Urgente&search='.str_repeat('x', 256))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['status', 'priority', 'search']);
+    }
+
+    public function test_task_list_search_ignores_case_and_spanish_diacritics(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $task = Task::query()->create([
+            'user_id' => $user->id,
+            'title' => 'Revisión urgente',
+            'priority' => 'Alta',
+            'status' => 'Pendiente',
+        ]);
+
+        $this->getJson('/api/tasks?search=revision')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $task->id);
+
+        $this->getJson('/api/tasks?search=REVISIÓN')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $task->id);
+    }
+
     public function test_task_can_be_completed_and_restored_without_losing_its_data(): void
     {
         $user = User::factory()->create();

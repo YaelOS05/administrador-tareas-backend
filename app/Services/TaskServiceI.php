@@ -6,8 +6,24 @@ use App\DTOs\TaskData;
 use App\Models\Task;
 use Illuminate\Database\Eloquent\Collection;
 
-interface TaskServiceI{
-    public function all(int $userId): Collection;
+interface TaskServiceI
+{
+    /**
+     * @param  array{status?: string, priority?: string, search?: string|null}  $filters
+     * @return Collection<int, Task>
+     */
+    public function all(int $userId, array $filters): Collection;
+
+    /**
+     * @param  array{priority?: string, search?: string|null}  $filters
+     * @return array{todas: int, pendientes: int, completadas: int}
+     */
+    public function statusCountsForUser(int $userId, array $filters): array;
+
+    /**
+     * @return array{total_count: int, pending_count: int, high_priority_pending_count: int, completed_count: int}
+     */
+    public function summaryForUser(int $userId): array;
 
     public function create(TaskData $data): Task;
 

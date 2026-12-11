@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\DTOs\TaskData;
 use App\Http\Requests\CreateTaskRequest;
+use App\Http\Requests\TaskFilterRequest;
 use App\Http\Requests\UpdateTaskRequest;
 use App\Http\Resources\TaskResource;
 use App\Services\TaskServiceI;
@@ -15,9 +16,18 @@ class TaskController extends Controller
 {
     public function __construct(private readonly TaskServiceI $tasks) {}
 
-    public function getAll(Request $request)
+    public function getAll(TaskFilterRequest $request)
     {
-        return TaskResource::collection($this->tasks->all($this->userId($request)));
+        $userId = $this->userId($request);
+        $filters = $request->validated();
+
+        return TaskResource::collection($this->tasks->all($userId, $filters))
+            ->additional([
+                'meta' => [
+                    'status_counts' => $this->tasks->statusCountsForUser($userId, $filters),
+                    'summary' => $this->tasks->summaryForUser($userId),
+                ],
+            ]);
     }
 
     public function create(CreateTaskRequest $request): JsonResponse
