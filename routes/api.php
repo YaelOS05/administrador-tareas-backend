@@ -14,4 +14,10 @@ Route::prefix('test')->group(function () {
     Route::get('/', [TestController::class, 'index']);
 });
 
-Route::apiResource('tasks', TaskController::class)->middleware('auth:sanctum');
+Route::prefix('tasks')->middleware('auth:sanctum')->group(function () {
+    Route::get('/', [TaskController::class, 'getAll'])->name('tasks.index');
+    Route::post('/', [TaskController::class, 'create'])->name('tasks.store');
+    Route::get('/{task}', [TaskController::class, 'find'])->name('tasks.show');
+    Route::match(['put', 'patch'], '/{task}', [TaskController::class, 'update'])->name('tasks.update');
+    Route::delete('/{task}', [TaskController::class, 'delete'])->name('tasks.destroy');
+});

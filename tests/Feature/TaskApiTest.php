@@ -29,6 +29,22 @@ class TaskApiTest extends TestCase
         $this->assertDatabaseCount('tasks', 0);
     }
 
+    public function test_creating_task_returns_field_specific_messages_for_missing_required_data(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $response = $this->postJson('/api/tasks', []);
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['title', 'priority', 'status'])
+            ->assertJsonPath('errors.title.0', 'El título es obligatorio.')
+            ->assertJsonPath('errors.priority.0', 'La prioridad es obligatoria.')
+            ->assertJsonPath('errors.status.0', 'El estado es obligatorio.');
+
+        $this->assertDatabaseCount('tasks', 0);
+    }
+
     public function test_tasks_can_be_created_listed_read_updated_and_soft_deleted(): void
     {
         $user = User::factory()->create();
@@ -80,6 +96,37 @@ class TaskApiTest extends TestCase
         $this->patchJson("/api/tasks/{$task->id}", ['title' => '   '])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('title');
+    }
+
+    public function test_updating_task_returns_field_specific_messages_for_null_required_data(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $task = Task::query()->create([
+            'user_id' => $user->id,
+            'title' => 'Original title',
+            'priority' => 'normal',
+            'status' => 'pending',
+        ]);
+
+        $response = $this->patchJson("/api/tasks/{$task->id}", [
+            'title' => null,
+            'priority' => null,
+            'status' => null,
+        ]);
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['title', 'priority', 'status'])
+            ->assertJsonPath('errors.title.0', 'El título no puede estar vacío.')
+            ->assertJsonPath('errors.priority.0', 'La prioridad es obligatoria.')
+            ->assertJsonPath('errors.status.0', 'El estado es obligatorio.');
+
+        $this->assertDatabaseHas('tasks', [
+            'id' => $task->id,
+            'title' => 'Original title',
+            'priority' => 'normal',
+            'status' => 'pending',
+        ]);
     }
 
     public function test_task_routes_require_authentication_and_hide_other_users_tasks(): void
